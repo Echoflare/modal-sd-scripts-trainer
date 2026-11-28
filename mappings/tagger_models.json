@@ -1,0 +1,69 @@
+{
+  "wd14-eva02-large": {
+    "kind": "wd14",
+    "repo_id": "SmilingWolf/wd-eva02-large-tagger-v3",
+    "description": "可使用 CPU 进行推理；WD14 EVA02-Large v3，二次元标签，综合效果最好"
+  },
+  "wd14-vit-large": {
+    "kind": "wd14",
+    "repo_id": "SmilingWolf/wd-vit-large-tagger-v3",
+    "description": "可使用 CPU 进行推理；WD14 ViT-Large v3，二次元标签，老牌稳定"
+  },
+  "wd14-swinv2": {
+    "kind": "wd14",
+    "repo_id": "SmilingWolf/wd-swinv2-tagger-v3",
+    "description": "可使用 CPU 进行推理；WD14 SwinV2 v3，速度快，适合大批量"
+  },
+  "wd14-vit": {
+    "kind": "wd14",
+    "repo_id": "SmilingWolf/wd-vit-tagger-v3",
+    "description": "可使用 CPU 进行推理；WD14 ViT v3，体积较小"
+  },
+  "florence2-large": {
+    "kind": "caption",
+    "backend": "florence2",
+    "repo_id": "microsoft/Florence-2-large",
+    "task": "<MORE_DETAILED_CAPTION>",
+    "max_new_tokens": 256,
+    "num_beams": 3,
+    "description": "可使用 CPU 进行推理；Florence-2 Large，英文详细描述，偏写实"
+  },
+  "florence2-base": {
+    "kind": "caption",
+    "backend": "florence2",
+    "repo_id": "microsoft/Florence-2-base",
+    "task": "<MORE_DETAILED_CAPTION>",
+    "max_new_tokens": 256,
+    "num_beams": 3,
+    "description": "可使用 CPU 进行推理；Florence-2 Base，更小更快，英文描述"
+  },
+  "joycaption": {
+    "kind": "caption",
+    "backend": "joycaption",
+    "repo_id": "fancyfeast/llama-joycaption-beta-one-hf-llava",
+    "prompt": "Write a long descriptive caption for this image in a formal tone.",
+    "max_new_tokens": 256,
+    "do_sample": true,
+    "temperature": 0.6,
+    "top_p": 0.9,
+    "description": "建议使用 GPU 进行推理；JoyCaption Beta One，英文自然描述，适合 SDXL/FLUX"
+  },
+  "qwen25-vl-3b": {
+    "kind": "caption",
+    "backend": "qwen25_vl",
+    "repo_id": "Qwen/Qwen2.5-VL-3B-Instruct",
+    "prompt": "Describe this image in detail.",
+    "max_new_tokens": 256,
+    "do_sample": false,
+    "description": "建议使用 GPU 进行推理；Qwen2.5-VL 3B，中英文描述，显存占用较低"
+  },
+  "qwen25-vl-7b": {
+    "kind": "caption",
+    "backend": "qwen25_vl",
+    "repo_id": "Qwen/Qwen2.5-VL-7B-Instruct",
+    "prompt": "Describe this image in detail.",
+    "max_new_tokens": 256,
+    "do_sample": false,
+    "description": "建议使用 GPU 进行推理；Qwen2.5-VL 7B，中英文描述，质量更高但更吃显存"
+  }
+}

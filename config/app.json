@@ -1,0 +1,19 @@
+{
+  "app_name": "sd-scripts-trainer",
+  "function_name": "train",
+  "model_volume_name": "sd-scripts-models",
+  "dataset_volume_name": "sd-scripts-datasets",
+  "output_volume_name": "sd-scripts-outputs",
+  "python_version": "3.12",
+  "rebuild_on_deploy": false,
+  "gpu_type": "A100",
+  "region": "us-east",
+  "timeout": 86400,
+  "prepare_timeout": 3600,
+  "max_containers": 1,
+  "cpu": 8,
+  "memory": 32768,
+  "output_commit_interval": 300,
+  "extra_packages": [],
+  "extra_requirements": []
+}

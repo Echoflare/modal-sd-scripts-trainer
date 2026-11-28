@@ -1,0 +1,56 @@
+{
+  "base": {
+    "url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0_0.9vae.safetensors",
+    "name": "sd_xl_base_1.0_0.9vae.safetensors"
+  },
+  "components": {
+    "vae": {
+      "url": "",
+      "name": ""
+    },
+    "clip_l": {
+      "url": "",
+      "name": ""
+    },
+    "clip_g": {
+      "url": "",
+      "name": ""
+    },
+    "t5xxl": {
+      "url": "",
+      "name": ""
+    },
+    "ae": {
+      "url": "",
+      "name": ""
+    },
+    "gemma2": {
+      "url": "",
+      "name": ""
+    },
+    "text_encoder": {
+      "url": "",
+      "name": ""
+    },
+    "byt5": {
+      "url": "",
+      "name": ""
+    },
+    "qwen3": {
+      "url": "",
+      "name": ""
+    },
+    "llm_adapter_path": {
+      "url": "",
+      "name": ""
+    },
+    "t5_tokenizer_path": {
+      "url": "",
+      "name": ""
+    },
+    "tokenizer_cache_dir": {
+      "url": "",
+      "name": ""
+    }
+  }
+}

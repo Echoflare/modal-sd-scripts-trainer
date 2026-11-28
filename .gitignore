@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+dataset/images/*
+!dataset/images/.gitkeep
+config/backups/
+dataset_resized/
+.caption_backups/

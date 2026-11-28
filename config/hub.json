@@ -1,0 +1,23 @@
+{
+  "enabled": false,
+  "repo_id": "",
+  "repo_type": "model",
+  "private": true,
+  "create_if_missing": true,
+  "path_in_repo": "",
+  "allow_patterns": [
+    "*.safetensors",
+    "*.ckpt",
+    "*.pt",
+    "*.png",
+    "*.jpg",
+    "*.json",
+    "*.toml",
+    "*.txt",
+    "*.log",
+    "**/events.out.tfevents.*"
+  ],
+  "ignore_patterns": [],
+  "commit_message": "",
+  "fail_on_error": false
+}

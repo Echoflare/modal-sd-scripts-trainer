@@ -1,0 +1,28 @@
+{
+  "app_name": "sd-scripts-tagger",
+  "function_name": "tag_dataset",
+  "model": "wd14-eva02-large",
+  "device": "cpu",
+  "gpu_type": "T4",
+  "model_volume_name": "sd-scripts-tagger-models",
+  "batch_size": 8,
+  "general_threshold": 0.35,
+  "character_threshold": 0.85,
+  "remove_underscore": true,
+  "character_first": true,
+  "use_rating_tag": false,
+  "undesired_tags": [
+    "watermark",
+    "signature",
+    "artist name"
+  ],
+  "prefix": "",
+  "suffix": "",
+  "existing_caption": "skip",
+  "caption_prompt": "",
+  "max_new_tokens": 0,
+  "recursive": true,
+  "cpu": 8,
+  "memory": 32768,
+  "timeout": 7200
+}

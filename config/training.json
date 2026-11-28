@@ -1,0 +1,41 @@
+{
+  "model_type": "sdxl",
+  "train_type": "lora",
+  "script": "",
+  "output_name": "sdxl_lora",
+  "output_subdir": "",
+  "dataset_config": "",
+  "sample_prompts": "",
+  "mixed_precision": "bf16",
+  "resume": "",
+  "accelerate": {
+    "num_processes": 1,
+    "num_machines": 1,
+    "num_cpu_threads_per_process": 1,
+    "dynamo_backend": "no",
+    "extra_args": []
+  },
+  "args": {
+    "network_module": "networks.lora",
+    "network_dim": 32,
+    "network_alpha": 16,
+    "learning_rate": 0.0001,
+    "unet_lr": 0.0001,
+    "text_encoder_lr": 1e-05,
+    "optimizer_type": "AdamW8bit",
+    "lr_scheduler": "constant",
+    "lr_warmup_steps": 0,
+    "max_train_epochs": 10,
+    "save_every_n_epochs": 1,
+    "save_model_as": "safetensors",
+    "seed": 42,
+    "sdpa": true,
+    "gradient_checkpointing": true,
+    "cache_latents": true,
+    "cache_text_encoder_outputs": true,
+    "network_train_unet_only": true,
+    "max_data_loader_n_workers": 4,
+    "persistent_data_loader_workers": true
+  },
+  "extra_args": []
+}

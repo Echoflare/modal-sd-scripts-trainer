@@ -1,0 +1,56 @@
+{
+  "scripts": {
+    "sd15": {
+      "lora": "train_network.py",
+      "fine_tune": "fine_tune.py",
+      "dreambooth": "train_db.py",
+      "textual_inversion": "train_textual_inversion.py",
+      "control_net": "train_control_net.py",
+      "leco": "train_leco.py"
+    },
+    "sd21": {
+      "lora": "train_network.py",
+      "fine_tune": "fine_tune.py",
+      "dreambooth": "train_db.py",
+      "textual_inversion": "train_textual_inversion.py",
+      "control_net": "train_control_net.py",
+      "leco": "train_leco.py"
+    },
+    "sdxl": {
+      "lora": "sdxl_train_network.py",
+      "fine_tune": "sdxl_train.py",
+      "dreambooth": "sdxl_train.py",
+      "textual_inversion": "sdxl_train_textual_inversion.py",
+      "control_net": "sdxl_train_control_net.py",
+      "control_net_lllite": "sdxl_train_control_net_lllite.py",
+      "leco": "sdxl_train_leco.py"
+    },
+    "sd3": {
+      "lora": "sd3_train_network.py",
+      "fine_tune": "sd3_train.py"
+    },
+    "flux": {
+      "lora": "flux_train_network.py",
+      "fine_tune": "flux_train.py",
+      "control_net": "flux_train_control_net.py"
+    },
+    "chroma": {
+      "lora": "flux_train_network.py"
+    },
+    "lumina": {
+      "lora": "lumina_train_network.py",
+      "fine_tune": "lumina_train.py"
+    },
+    "hunyuan_image": {
+      "lora": "hunyuan_image_train_network.py"
+    },
+    "anima": {
+      "lora": "anima_train_network.py",
+      "fine_tune": "anima_train.py",
+      "control_net_lllite": "anima_train_control_net_lllite.py"
+    },
+    "moss_image": {
+      "lora": "moss_image_train_network.py"
+    }
+  }
+}
