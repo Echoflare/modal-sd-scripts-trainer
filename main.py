@@ -191,7 +191,7 @@ function_options = {
     "name": app_cfg.get("function_name", "train"),
     "image": image,
     "gpu": app_cfg.get("gpu_type", "A100"),
-    "region": app_cfg.get("region", "us-east"),
+    "region": app_cfg.get("region", None),
     "volumes": volume_mounts,
     "timeout": app_cfg.get("timeout", 86400),
     "max_containers": app_cfg.get("max_containers", 1),
