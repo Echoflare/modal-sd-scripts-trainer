@@ -7,7 +7,7 @@
   "python_version": "3.12",
   "rebuild_on_deploy": false,
   "gpu_type": "A100",
-  "region": null,
+  "region": "us-east",
   "timeout": 86400,
   "prepare_timeout": 3600,
   "max_containers": 1,

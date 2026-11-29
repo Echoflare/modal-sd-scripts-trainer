@@ -1,7 +1,7 @@
 import re
 
 
-def merge_caption(existing, generated, mode):
+def merge_caption(existing, generated, mode, separator="\n\n"):
     generated = str(generated or "").strip()
     existing = str(existing or "")
     existing_clean = existing.strip()
@@ -19,8 +19,8 @@ def merge_caption(existing, generated, mode):
         return generated + "\n", "overwritten"
     if mode == "prepend":
         if existing_clean:
-            return generated + "\n\n" + existing.rstrip() + "\n", "prepended"
+            return generated + separator + existing.rstrip() + "\n", "prepended"
         return generated + "\n", "written"
     if existing_clean:
-        return existing.rstrip() + "\n\n" + generated + "\n", "appended"
+        return existing.rstrip() + separator + generated + "\n", "appended"
     return generated + "\n", "written"

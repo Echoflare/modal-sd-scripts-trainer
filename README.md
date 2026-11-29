@@ -22,12 +22,15 @@
 ```text
 config/        配置文件
 mappings/      用户可编辑的映射列表
+upload/        部署时上传的额外文件
 dataset/       本地数据集，部署时整体上传
 src/           训练、下载、打标等实现
 main.py        Modal 训练应用
 tagger.py      Modal 打标应用
 caption_text.py 批量追加/前置/覆盖 caption
+caption_replace.py 批量替换 caption 字段
 caption_search.py 搜索 caption 字段
+lora_info.py   读取 LoRA 参数
 resizer.py     本地批量缩放
 presets.py     常见二次元模型快捷预设
 ```
@@ -69,7 +72,7 @@ presets.py     常见二次元模型快捷预设
 ```json5
 {
   "repo_url": "https://github.com/kohya-ss/sd-scripts", // sd-scripts 仓库地址
-  "branch": "master", // 仓库分支或标签，例如 v0.13.1
+  "branch": "main", // 仓库分支或标签，例如 v0.13.1
   "install_path": "/root/sd-scripts", // 仓库安装路径
   "update_on_deploy": false, // 是否在部署时 git pull 并重新安装依赖
   "torch_version": "2.8.0", // PyTorch 版本，留空则不安装
@@ -401,6 +404,25 @@ presets.py     常见二次元模型快捷预设
 }
 ```
 
+## 上传文件
+
+把任意文件放进 `upload/`，部署后可在 `/upload/` 下直接访问。
+
+```text
+upload/
+├── lora/
+│   └── old_lora.safetensors
+└── scripts/
+    └── tool.py
+```
+
+对应路径：
+
+```text
+/upload/lora/old_lora.safetensors
+/upload/scripts/tool.py
+```
+
 ## 映射
 
 `mappings/` 里是用户可编辑的映射列表：
@@ -432,7 +454,7 @@ presets.py     常见二次元模型快捷预设
 
 ## 工具
 
-打标器、批量文本、搜索和缩放器的路径都限制在 `dataset/` 内。
+打标器、批量文本、替换、搜索和缩放器的路径都限制在 `dataset/` 内。
 
 ### 打标器
 
@@ -462,6 +484,9 @@ modal run tagger.py --model wd14-eva02-large --existing append
 
 # 空一行后前置新 caption
 modal run tagger.py --model wd14-eva02-large --existing prepend
+
+# 直接拼接，不加空行
+modal run tagger.py --model wd14-eva02-large --existing append --separator ""
 
 # 自定义提示词和长度（自然语言模型）
 modal run tagger.py --model qwen25-vl-3b --prompt "Describe this anime image in detail." --max-new-tokens 192
@@ -496,8 +521,22 @@ CPU/GPU 切换：
 - `existing_caption` 控制已有 `.txt`：`skip` 跳过、`overwrite` 覆盖、`append` 空一行后追加、`prepend` 空一行后前置；输出与已有内容一致时不写入（比较时忽略首尾空白）；`append` / `prepend` 模式下新内容若已作为完整段落存在，也不会重复写入。
 - `--path` 指定 `dataset/` 下的子目录或单张图；不填则处理整个 `dataset/`。
 - `--existing` 可临时覆盖 `existing_caption`。
+- `--separator` 控制 `append` / `prepend` 的分隔符，默认空行；设为 `""` 直接拼接。
 - `--limit` 用于先验证效果；`--prefix`、`--suffix` 可覆盖配置文本。
 - Florence-2 的 `--prompt` 要填 `<MORE_DETAILED_CAPTION>` 这类 task token；JoyCaption / Qwen 填自然语言提示词。
+
+### LoRA 信息
+
+`lora_info.py` 读取 LoRA 的 network 参数，并给出一段续训用的 `args`。
+
+```bash
+pip install safetensors
+python lora_info.py old_lora.safetensors
+```
+
+会输出 `network_module`、`network_dim`、`network_alpha`、`network_args`、底模、触发词和建议参数。加 `--all-metadata` 可以查看全部元数据。
+
+如果文件没有元数据，维度和 alpha 会尽量从权重推断，`network_module` 和 `network_args` 可能不准确。
 
 ### 批量文本
 
@@ -513,6 +552,9 @@ python caption_text.py dataset --text "masterpiece, best quality" --mode append
 # 空一行后前置
 python caption_text.py dataset --text "sks" --mode prepend
 
+# 直接拼接，不加空行
+python caption_text.py dataset --text "sks" --mode append --separator ""
+
 # 直接覆盖
 python caption_text.py dataset --text "sks, 1girl" --mode overwrite
 
@@ -525,10 +567,37 @@ python caption_text.py dataset --text "sks" --mode overwrite --backup
 
 - `append` 会在已有内容后空一行追加；如果新内容与已有内容一致，或已作为完整段落存在，则不写入
 - `prepend` 会在已有内容前空一行插入；判断规则与 `append` 相同
+- `--separator` 控制 `append` / `prepend` 的分隔符，默认空行；设为 `""` 直接拼接
 - `overwrite` 直接替换已有内容；内容一致时不写入
 - 没有 `.txt` 的图片会新建
 - `--backup` 会把原 caption 备份到 `.caption_backups/<时间戳>/`
 - `--no-recursive` 关闭子目录递归
+
+### 批量替换
+
+`caption_replace.py` 批量替换 caption 里的字段，默认纯文本查找。
+
+```bash
+# 纯文本替换
+python caption_replace.py "1girl" "1boy" dataset
+
+# 正则替换，使用命名变量
+python caption_replace.py --mode regex '(?P<tag>white) dress' '\g<tag> clothes' dataset
+
+# 正则替换，使用数字变量
+python caption_replace.py --mode regex '1girl, (.*)' '1boy, \1, clothes' dataset
+
+# 只预览
+python caption_replace.py "1girl" "1boy" dataset --dry-run
+
+# 替换前备份
+python caption_replace.py "1girl" "1boy" dataset --backup
+```
+
+- `--mode regex` 时，替换内容支持 `\1`、`\g<name>` 等正则变量
+- `--ignore-case` 忽略大小写
+- `--no-recursive` 不搜索子目录
+- 会打印每个被修改的文件和替换次数，最后统计文件数和总次数
 
 ### 搜索 Caption
 
@@ -690,18 +759,24 @@ modal run main.py
 
 ### 在已有 LoRA 上继续训练
 
+先用工具确认参数：
+
+```bash
+python lora_info.py old_lora.safetensors
+```
+
 只是拿旧 LoRA 当初始权重：
 
 ```json5
 {
   "args": {
-    "network_weights": "/models/tools/old_lora.safetensors",
+    "network_weights": "/upload/old_lora.safetensors",
     "network_module": "networks.lora_anima"
   }
 }
 ```
 
-旧 LoRA 可以放进 `dataset/` 一起上传，也可以用 `files.json` 下载到 `/models/tools`。需要注意 `network_module`、`network_dim`、`network_alpha` 要和原来一致。
+把旧 LoRA 放进 `upload/`，路径写 `/upload/<文件名>`。需要注意 `network_module`、`network_dim`、`network_alpha` 要和原来一致。
 
 想继续上次的训练状态：
 
@@ -758,3 +833,21 @@ modal volume get sd-scripts-outputs /<output_name> ./
 ```
 
 启用 `hub.json` 后，训练成功会自动上传到配置的 HuggingFace 仓库。
+
+## 常用目录
+
+- `/upload/`：`upload/` 上传的任意文件，LoRA、脚本、配置都可以
+- `/models/<model_type>/`：模型媒介，底模和组件
+- `/datasets/<name>/`：`dataset/` 上传的数据集
+- `/outputs/<output_name>/`：训练输出
+
+例如把 `upload/lora/old_lora.safetensors` 上传后，续训时写：
+
+```json5
+{
+  "args": {
+    "network_weights": "/upload/lora/old_lora.safetensors"
+  }
+}
+```
+

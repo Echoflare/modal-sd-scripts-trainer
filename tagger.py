@@ -201,6 +201,7 @@ def main(
     character_threshold: float = 0.0,
     limit: int = 0,
     existing: str = "",
+    separator: str = "\n\n",
     dry_run: bool = False,
     path: str = "",
     prefix: str = "",
@@ -286,7 +287,7 @@ def main(
     print(f"数据集: {target.resolve()}")
     print(f"模型: {model_key} ({model_spec.get('repo_id')})")
     print(f"设备: {requested_device}" + (f" / {gpu_type}" if requested_device == "gpu" else ""))
-    print(f"图片数量: {len(todo)}，已有 caption: {existing_count}，已有处理方式: {existing_mode}")
+    print(f"图片数量: {len(todo)}，已有 caption: {existing_count}，处理方式: {existing_mode}")
 
     results = tag_dataset.remote(todo, model_spec, requested_device, options, tokens.get("huggingface_token", ""))
 
@@ -295,7 +296,7 @@ def main(
         for rel_path, text in list(results.items())[:10]:
             caption_path = dataset_dir / Path(rel_path).with_suffix(".txt")
             old_text = caption_path.read_text(encoding="utf-8") if caption_path.exists() else ""
-            _, status = merge_caption(old_text, text, existing_mode)
+            _, status = merge_caption(old_text, text, existing_mode, separator)
             print(f"[{status}] {rel_path}: {text}")
         return
 
@@ -303,7 +304,7 @@ def main(
     for rel_path, text in results.items():
         caption_path = dataset_dir / Path(rel_path).with_suffix(".txt")
         old_text = caption_path.read_text(encoding="utf-8") if caption_path.exists() else ""
-        new_text, status = merge_caption(old_text, text, existing_mode)
+        new_text, status = merge_caption(old_text, text, existing_mode, separator)
         counts[status] = counts.get(status, 0) + 1
         if status in {"written", "appended", "prepended", "overwritten"}:
             caption_path.parent.mkdir(parents=True, exist_ok=True)

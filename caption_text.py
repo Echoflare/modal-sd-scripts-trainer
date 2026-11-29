@@ -48,6 +48,7 @@ def main():
     parser.add_argument("--text", default="", help="要写入的文本")
     parser.add_argument("--text-file", default="", help="从文件读取要写入的文本")
     parser.add_argument("--mode", choices=["append", "prepend", "overwrite"], default="append", help="append、prepend 或 overwrite")
+    parser.add_argument("--separator", default="\n\n", help="append/prepend 的分隔符，默认空行")
     parser.add_argument("--dry-run", action="store_true", help="只显示变更，不写入")
     parser.add_argument("--no-recursive", action="store_true", help="不递归子目录")
     parser.add_argument("--backup", action="store_true", help="覆盖前备份原 caption")
@@ -87,7 +88,7 @@ def main():
         try:
             caption_path = image_path.with_suffix(".txt")
             old_text = read_text(caption_path)
-            new_text, status = merge_caption(old_text, text, args.mode)
+            new_text, status = merge_caption(old_text, text, args.mode, args.separator)
             counts[status] = counts.get(status, 0) + 1
 
             if args.dry_run:

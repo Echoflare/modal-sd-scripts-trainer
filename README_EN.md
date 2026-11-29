@@ -22,12 +22,15 @@ A training project for [kohya-ss/sd-scripts](https://github.com/kohya-ss/sd-scri
 ```text
 config/        configuration files
 mappings/      user-editable mapping lists
+upload/        extra files uploaded during deployment
 dataset/       local dataset, fully uploaded during deployment
 src/           training, downloading, tagging, etc.
 main.py        Modal training app
 tagger.py      Modal tagging app
 caption_text.py batch append/prepend/overwrite captions
+caption_replace.py batch replace caption fields
 caption_search.py search caption fields
+lora_info.py   read LoRA parameters
 resizer.py     local batch resizing
 presets.py     quick presets for common anime models
 ```
@@ -69,7 +72,7 @@ Controls the repository, PyTorch, dependencies, and download tools.
 ```json5
 {
   "repo_url": "https://github.com/kohya-ss/sd-scripts", // sd-scripts repository
-  "branch": "master", // branch or tag, for example v0.13.1
+  "branch": "main", // branch or tag, for example v0.13.1
   "install_path": "/root/sd-scripts", // repository installation path
   "update_on_deploy": false, // git pull and reinstall dependencies on deployment
   "torch_version": "2.8.0", // PyTorch version, empty to skip
@@ -401,6 +404,25 @@ Controls the tagger, model preset, CPU/GPU mode, and model volume.
 }
 ```
 
+## Uploaded Files
+
+Put any files under `upload/`; after deployment they are available directly under `/upload/`.
+
+```text
+upload/
+├── lora/
+│   └── old_lora.safetensors
+└── scripts/
+    └── tool.py
+```
+
+Corresponding paths:
+
+```text
+/upload/lora/old_lora.safetensors
+/upload/scripts/tool.py
+```
+
 ## Mappings
 
 `mappings/` contains the user-editable mapping lists:
@@ -432,7 +454,7 @@ Controls the tagger, model preset, CPU/GPU mode, and model volume.
 
 ## Tools
 
-The tagger, batch text, search, and resizer are all limited to paths under `dataset/`.
+The tagger, batch text, replace, search, and resizer are all limited to paths under `dataset/`.
 
 ### Tagger
 
@@ -462,6 +484,9 @@ modal run tagger.py --model wd14-eva02-large --existing append
 
 # prepend new captions with a blank line
 modal run tagger.py --model wd14-eva02-large --existing prepend
+
+# concatenate directly without a blank line
+modal run tagger.py --model wd14-eva02-large --existing append --separator ""
 
 # custom prompt and length for natural-language models
 modal run tagger.py --model qwen25-vl-3b --prompt "Describe this anime image in detail." --max-new-tokens 192
@@ -496,8 +521,22 @@ CPU/GPU switch:
 - `existing_caption` handles existing `.txt` files: `skip` leaves them, `overwrite` replaces them, `append` adds a blank line plus the new content, and `prepend` inserts the new content before the existing text with a blank line; nothing is written when the generated text equals the existing text (leading and trailing whitespace is ignored); in `append` / `prepend` mode, a new block already present as a complete paragraph is not written again.
 - `--path` selects a subdirectory or a single image under `dataset/`; omit it to process all of `dataset/`.
 - `--existing` overrides `existing_caption` for one run.
+- `--separator` controls the `append` / `prepend` separator; the default is a blank line, and `""` concatenates directly.
 - `--limit` is useful for a quick test; `--prefix` and `--suffix` override the configured text.
 - For Florence-2, `--prompt` must be a task token such as `<MORE_DETAILED_CAPTION>`; JoyCaption / Qwen use natural-language prompts.
+
+### LoRA Info
+
+`lora_info.py` reads a LoRA's network parameters and generates a set of training `args`.
+
+```bash
+pip install safetensors
+python lora_info.py old_lora.safetensors
+```
+
+It prints `network_module`, `network_dim`, `network_alpha`, `network_args`, base model, trigger phrase, and suggested arguments. Use `--all-metadata` to see all metadata.
+
+If the file has no metadata, dimensions and alpha are inferred from the weights when possible; `network_module` and `network_args` may be inaccurate.
 
 ### Batch Text
 
@@ -513,6 +552,9 @@ python caption_text.py dataset --text "masterpiece, best quality" --mode append
 # prepend with a blank line
 python caption_text.py dataset --text "sks" --mode prepend
 
+# concatenate directly without a blank line
+python caption_text.py dataset --text "sks" --mode append --separator ""
+
 # overwrite
 python caption_text.py dataset --text "sks, 1girl" --mode overwrite
 
@@ -525,10 +567,37 @@ python caption_text.py dataset --text "sks" --mode overwrite --backup
 
 - `append` adds a blank line and the new text after the existing text; nothing is written when the new text is identical to the existing text or already present as a complete paragraph
 - `prepend` inserts a blank line and the new text before the existing text; the same rules as `append` apply
+- `--separator` controls the `append` / `prepend` separator; the default is a blank line, and `""` concatenates directly
 - `overwrite` replaces the existing text; nothing is written when the text is identical
 - Images without a `.txt` get a new caption
 - `--backup` copies original captions to `.caption_backups/<timestamp>/`
 - `--no-recursive` disables subdirectory recursion
+
+### Batch Replace
+
+`caption_replace.py` replaces caption fields in batch; plain-text search is the default.
+
+```bash
+# plain-text replace
+python caption_replace.py "1girl" "1boy" dataset
+
+# regex replace with a named variable
+python caption_replace.py --mode regex '(?P<tag>white) dress' '\g<tag> clothes' dataset
+
+# regex replace with a numbered variable
+python caption_replace.py --mode regex '1girl, (.*)' '1boy, \1, clothes' dataset
+
+# preview only
+python caption_replace.py "1girl" "1boy" dataset --dry-run
+
+# back up before replacing
+python caption_replace.py "1girl" "1boy" dataset --backup
+```
+
+- With `--mode regex`, the replacement supports `\1`, `\g<name>`, and other regex variables
+- `--ignore-case` ignores case
+- `--no-recursive` disables subdirectory recursion
+- Each modified file and replacement count is printed, followed by a file and total count
 
 ### Search Captions
 
@@ -690,18 +759,24 @@ modal run main.py
 
 ### Continue training from an existing LoRA
 
+Check the parameters first:
+
+```bash
+python lora_info.py old_lora.safetensors
+```
+
 Use the old LoRA as initial weights:
 
 ```json5
 {
   "args": {
-    "network_weights": "/models/tools/old_lora.safetensors",
+    "network_weights": "/upload/old_lora.safetensors",
     "network_module": "networks.lora_anima"
   }
 }
 ```
 
-The old LoRA can be put in `dataset/` for upload, or downloaded to `/models/tools` with `files.json`. Make sure `network_module`, `network_dim`, and `network_alpha` match the original.
+Put the old LoRA under `upload/` and use `/upload/<filename>`. Make sure `network_module`, `network_dim`, and `network_alpha` match the original.
 
 To continue from the last training state:
 
@@ -758,3 +833,21 @@ modal volume get sd-scripts-outputs /<output_name> ./
 ```
 
 When `hub.json` is enabled, successful runs are uploaded to the configured HuggingFace repository.
+
+## Common Directories
+
+- `/upload/`: any files uploaded from `upload/`, including LoRA files, scripts, and configs
+- `/models/<model_type>/`: model volume for base models and components
+- `/datasets/<name>/`: dataset uploaded from `dataset/`
+- `/outputs/<output_name>/`: training outputs
+
+For example, after uploading `upload/lora/old_lora.safetensors`, use it for continued training with:
+
+```json5
+{
+  "args": {
+    "network_weights": "/upload/lora/old_lora.safetensors"
+  }
+}
+```
+

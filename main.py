@@ -117,11 +117,10 @@ deepspeed_version = str(trainer_cfg.get("deepspeed_version") or "").strip()
 if deepspeed_version:
     image = image.uv_pip_install(f"deepspeed=={deepspeed_version}")
 
-if trainer_cfg.get("update_on_deploy", False):
-    update_command = f"cd {install_path} && git pull"
-    if requirements_file:
-        update_command += f" && pip install --no-cache-dir -r {requirements_file}"
-    image = image.run_commands(update_command, force_build=True)
+update_command = f"cd {install_path} && git pull"
+if requirements_file:
+    update_command += f" && pip install --no-cache-dir -r {requirements_file}"
+image = image.run_commands(update_command, force_build=trainer_cfg.get("update_on_deploy", False))
 
 image = image.add_local_python_source("src", copy=True)
 
@@ -179,6 +178,8 @@ image = image.add_local_file(
     copy=True,
 )
 
+image = image.add_local_dir("upload", remote_path="/upload", copy=True)
+
 app = modal.App(app_cfg.get("app_name", "sd-scripts-trainer"), image=image)
 
 volume_mounts = {
@@ -191,7 +192,7 @@ function_options = {
     "name": app_cfg.get("function_name", "train"),
     "image": image,
     "gpu": app_cfg.get("gpu_type", "A100"),
-    "region": app_cfg.get("region", None),
+    "region": app_cfg.get("region", "us-east"),
     "volumes": volume_mounts,
     "timeout": app_cfg.get("timeout", 86400),
     "max_containers": app_cfg.get("max_containers", 1),
