@@ -22,7 +22,10 @@
   "caption_prompt": "",
   "max_new_tokens": 0,
   "recursive": true,
-  "cpu": 8,
-  "memory": 32768,
-  "timeout": 7200
+  "timeout": 7200,
+  "region": null,
+  "cloud": null,
+  "cpu": null,
+  "memory": null,
+  "ephemeral_disk": null
 }

@@ -41,7 +41,7 @@ def download_models_build(models_config, files_config, token, aria2_args, models
 
 
 sys_python = f"{sys.version_info.major}.{sys.version_info.minor}"
-env_python = app_cfg.get("python_version", sys_python)
+env_python = app_cfg.get("python_version") or sys_python
 python_version = sys_python if str(env_python).lower() == "auto" else env_python
 
 image = modal.Image.debian_slim(
@@ -191,15 +191,30 @@ volume_mounts = {
 function_options = {
     "name": app_cfg.get("function_name", "train"),
     "image": image,
-    "gpu": app_cfg.get("gpu_type", "A100"),
-    "region": app_cfg.get("region", "us-east"),
     "volumes": volume_mounts,
-    "timeout": app_cfg.get("timeout", 86400),
-    "max_containers": app_cfg.get("max_containers", 1),
 }
+gpu_type = app_cfg.get("gpu_type")
+if gpu_type is not None:
+    function_options["gpu"] = gpu_type
+region = app_cfg.get("region")
+if region is not None:
+    function_options["region"] = region
+cloud = app_cfg.get("cloud")
+if cloud is not None:
+    function_options["cloud"] = cloud
+timeout = app_cfg.get("timeout")
+if timeout is not None:
+    function_options["timeout"] = timeout
+max_containers = app_cfg.get("max_containers")
+if max_containers is not None:
+    function_options["max_containers"] = max_containers
+scaledown_window = app_cfg.get("scaledown_window")
+if scaledown_window is not None:
+    function_options["scaledown_window"] = scaledown_window
 for option in ["cpu", "memory", "ephemeral_disk"]:
-    if option in app_cfg:
-        function_options[option] = app_cfg[option]
+    value = app_cfg.get(option)
+    if value is not None:
+        function_options[option] = value
 
 
 @app.function(**function_options)

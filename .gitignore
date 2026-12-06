@@ -6,3 +6,6 @@ dataset/images/*
 config/backups/
 dataset_resized/
 .caption_backups/
+
+upload/*
+!upload/.gitkeep

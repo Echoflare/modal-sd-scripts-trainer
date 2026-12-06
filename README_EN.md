@@ -26,7 +26,9 @@ upload/        extra files uploaded during deployment
 dataset/       local dataset, fully uploaded during deployment
 src/           training, downloading, tagging, etc.
 main.py        Modal training app
+trigger.py     start a deployed training function
 tagger.py      Modal tagging app
+tensorboard_app.py TensorBoard web app
 caption_text.py batch append/prepend/overwrite captions
 caption_replace.py batch replace caption fields
 caption_search.py search caption fields
@@ -53,12 +55,15 @@ Controls the Modal app, volumes, GPU, and timeout.
   "python_version": "3.12", // image Python version ("auto" uses the local version)
   "rebuild_on_deploy": false, // force rebuilding the base image on every deployment
   "gpu_type": "A100", // GPU type: T4, L4, A10, A100, A100-80GB, H100, ... (see the Specifying GPU type section at https://modal.com/docs/guide/gpu)
-  "region": "us-east", // container region (see https://modal.com/docs/guide/region-selection#container-region-options)
+  "region": null, // container region; null uses the Modal default
+  "cloud": null, // cloud provider: aws, gcp, oci, auto; null uses the Modal default
+  "cpu": null, // CPU cores; null uses the Modal default
+  "memory": null, // memory in MB; null uses the Modal default
+  "ephemeral_disk": null, // ephemeral disk in MiB; null uses the Modal default
   "timeout": 86400, // training timeout in seconds
   "prepare_timeout": 3600, // dataset upload and model download timeout in seconds
   "max_containers": 1, // maximum number of concurrent containers
-  "cpu": 8, // training container CPU cores
-  "memory": 32768, // training container memory in MB
+  "scaledown_window": 2, // idle scale-down window after training, minimum 2 seconds
   "output_commit_interval": 300, // output volume commit interval in seconds, 0 disables it
   "extra_packages": [], // additional Debian packages
   "extra_requirements": [] // additional PyPI packages (global environment)
@@ -380,6 +385,11 @@ Controls the tagger, model preset, CPU/GPU mode, and model volume.
   "model": "wd14-eva02-large", // default model preset, see mappings/tagger_models.json
   "device": "cpu", // cpu or gpu; switching rebuilds the image
   "gpu_type": "T4", // GPU type used when device=gpu
+  "region": null, // container region; null uses the Modal default
+  "cloud": null, // cloud provider: aws, gcp, oci, auto; null uses the Modal default
+  "cpu": null, // CPU cores; null uses the Modal default
+  "memory": null, // memory in MB; null uses the Modal default
+  "ephemeral_disk": null, // ephemeral disk in MiB; null uses the Modal default
   "model_volume_name": "sd-scripts-tagger-models", // tagger model cache volume
   "batch_size": 8, // WD14 images per batch
   "general_threshold": 0.35, // WD14 general tag threshold
@@ -398,8 +408,6 @@ Controls the tagger, model preset, CPU/GPU mode, and model volume.
   "caption_prompt": "", // prompt for natural-language models; empty uses the preset
   "max_new_tokens": 0, // maximum generated tokens; 0 uses the preset
   "recursive": true, // recurse into subdirectories
-  "cpu": 8, // CPU cores
-  "memory": 32768, // memory in MB
   "timeout": 7200 // timeout in seconds
 }
 ```
@@ -633,6 +641,21 @@ python resizer.py dataset --resolution 1024x1024
 # write to dataset/resized and copy matching .txt files
 python resizer.py dataset --resolution 1024x1024 --output resized
 
+# convert everything to jpg, including images that already fit
+python resizer.py dataset --resolution 1024 --format jpg
+
+# skip format conversion for images that need no resizing
+python resizer.py dataset --resolution 1024 --format jpg --skip-convert-no-resize
+
+# keep the original file when converting in place
+python resizer.py dataset --resolution 1024 --format png --keep-original
+
+# set the number of workers; the default is automatic
+python resizer.py dataset --resolution 1024 --workers 4
+
+# faster encoding settings; files may be slightly larger
+python resizer.py dataset --resolution 1024 --fast
+
 # single value means a square target box
 python resizer.py dataset --resolution 1024
 ```
@@ -640,7 +663,10 @@ python resizer.py dataset --resolution 1024
 - The script scales images as a whole without cropping.
 - Without arguments, it processes `dataset/`; use `--dry-run` first.
 - In-place is the default; `--output` is also under `dataset/`; use `--dry-run` first.
-- `--no-recursive` disables subdirectory recursion; `--quality` controls JPEG/WebP quality.
+- `--format` converts formats; `jpg`, `png`, `webp`, and `bmp` are supported; in-place conversion removes the original by default, and `--keep-original` preserves it
+- `--skip-convert-no-resize` skips format conversion when no resizing is needed
+- `--workers` controls parallelism and defaults to automatic; `--fast` uses faster encoding settings
+- `--no-recursive` disables subdirectory recursion; `--quality` controls JPEG/WebP quality
 
 ## Quick Presets
 
@@ -728,7 +754,7 @@ dataset/
 
 ## Tips
 
-### Starting from scratch
+### Training a LoRA from scratch
 
 1. Put images into `dataset/images`.
 2. Resize the images:
@@ -754,7 +780,7 @@ python caption_text.py dataset --text "sks" --mode append
 5. Configure `models.json` and `training.json`, then start training:
 
 ```bash
-modal run main.py
+modal run --detach main.py
 ```
 
 ### Continue training from an existing LoRA
@@ -806,10 +832,37 @@ Note: `network_weights` only loads the old weights; `resume` is the option that 
 
 ### Direct Run
 
-Run the following command in a local terminal. Modal builds the image, uploads `dataset/`, downloads the models, starts training, and streams the logs:
+Training usually takes a while. Add `--detach` so that the remote run continues even if the local terminal disconnects unexpectedly:
 
 ```bash
-modal run main.py
+modal run --detach main.py
+```
+
+### Safer Launch
+
+Deploy the app first:
+
+```bash
+modal deploy main.py
+```
+
+Then start training with the trigger script:
+
+```bash
+python trigger.py
+```
+
+`trigger.py` submits the run and exits immediately; the cloud training continues even if the terminal is closed. Add `--wait` to wait for the final result:
+
+```bash
+python trigger.py --wait
+```
+
+The trigger does not stream logs; it prints the result at the end. For live logs, use the dashboard link or:
+
+```bash
+modal app list
+modal logs <app-id> --follow
 ```
 
 ### Output
@@ -833,6 +886,20 @@ modal volume get sd-scripts-outputs /<output_name> ./
 ```
 
 When `hub.json` is enabled, successful runs are uploaded to the configured HuggingFace repository.
+
+## TensorBoard
+
+`tensorboard_app.py` starts a TensorBoard web app that reads `/outputs` from the output volume.
+
+```bash
+# temporary use
+modal serve tensorboard_app.py
+
+# persistent deployment
+modal deploy tensorboard_app.py
+```
+
+Open the Web server URL printed by the deployment to view loss curves.
 
 ## Common Directories
 

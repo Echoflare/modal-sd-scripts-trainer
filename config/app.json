@@ -7,13 +7,16 @@
   "python_version": "3.12",
   "rebuild_on_deploy": false,
   "gpu_type": "A100",
-  "region": "us-east",
+  "region": null,
   "timeout": 86400,
   "prepare_timeout": 3600,
   "max_containers": 1,
-  "cpu": 8,
-  "memory": 32768,
   "output_commit_interval": 300,
   "extra_packages": [],
-  "extra_requirements": []
+  "extra_requirements": [],
+  "cloud": null,
+  "cpu": null,
+  "memory": null,
+  "ephemeral_disk": null,
+  "scaledown_window": 2
 }

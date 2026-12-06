@@ -26,7 +26,9 @@ upload/        部署时上传的额外文件
 dataset/       本地数据集，部署时整体上传
 src/           训练、下载、打标等实现
 main.py        Modal 训练应用
+trigger.py     启动已部署的训练函数
 tagger.py      Modal 打标应用
+tensorboard_app.py TensorBoard Web 应用
 caption_text.py 批量追加/前置/覆盖 caption
 caption_replace.py 批量替换 caption 字段
 caption_search.py 搜索 caption 字段
@@ -53,12 +55,15 @@ presets.py     常见二次元模型快捷预设
   "python_version": "3.12", // 镜像 Python 版本 (设为 "auto" 可对齐本地 Python 版本)
   "rebuild_on_deploy": false, // 是否在每次部署时强制重建基础镜像
   "gpu_type": "A100", // GPU 类型: T4、L4、A10、A100、A100-80GB、H100、... (查看 https://modal.com/docs/guide/gpu 的 Specifying GPU type 条目)
-  "region": "us-east", // 容器运行区域 (查看 https://modal.com/docs/guide/region-selection#container-region-options)
+  "region": null, // 容器运行区域，null 使用 Modal 默认
+  "cloud": null, // 云厂商: aws、gcp、oci、auto；null 使用 Modal 默认
+  "cpu": null, // CPU 核数；null 使用 Modal 默认
+  "memory": null, // 内存 MB；null 使用 Modal 默认
+  "ephemeral_disk": null, // 临时磁盘 MiB；null 使用 Modal 默认
   "timeout": 86400, // 单次训练超时时间，单位秒
   "prepare_timeout": 3600, // 数据上传和模型下载的超时时间，单位秒
   "max_containers": 1, // 最大并发容器数
-  "cpu": 8, // 训练容器 CPU 核数
-  "memory": 32768, // 训练容器内存，单位 MB
+  "scaledown_window": 2, // 训练结束后的空闲缩容时间，最低 2 秒
   "output_commit_interval": 300, // 输出媒介自动提交间隔，单位秒，0 为关闭
   "extra_packages": [], // 额外安装的 Debian 软件包
   "extra_requirements": [] // 额外安装的 Pypi 依赖 (全局环境)
@@ -380,6 +385,11 @@ presets.py     常见二次元模型快捷预设
   "model": "wd14-eva02-large", // 默认模型预设，见 mappings/tagger_models.json
   "device": "cpu", // cpu 或 gpu；切换后需要重新部署镜像
   "gpu_type": "T4", // device=gpu 时使用的 GPU 型号
+  "region": null, // 容器运行区域，null 使用 Modal 默认
+  "cloud": null, // 云厂商: aws、gcp、oci、auto；null 使用 Modal 默认
+  "cpu": null, // CPU 核数；null 使用 Modal 默认
+  "memory": null, // 内存 MB；null 使用 Modal 默认
+  "ephemeral_disk": null, // 临时磁盘 MiB；null 使用 Modal 默认
   "model_volume_name": "sd-scripts-tagger-models", // 打标模型缓存媒介
   "batch_size": 8, // WD14 单批图片数
   "general_threshold": 0.35, // WD14 普通标签阈值
@@ -398,8 +408,6 @@ presets.py     常见二次元模型快捷预设
   "caption_prompt": "", // 自然语言模型的提示词，留空用模型预设
   "max_new_tokens": 0, // 自然语言最大生成长度，0 用模型预设
   "recursive": true, // 是否递归子目录
-  "cpu": 8, // CPU 核数
-  "memory": 32768, // 内存，单位 MB
   "timeout": 7200 // 超时时间，单位秒
 }
 ```
@@ -633,6 +641,21 @@ python resizer.py dataset --resolution 1024x1024
 # 输出到 dataset/resized，并复制同名 .txt
 python resizer.py dataset --resolution 1024x1024 --output resized
 
+# 统一转成 jpg，尺寸已经够的图也会转
+python resizer.py dataset --resolution 1024 --format jpg
+
+# 尺寸已经够的图跳过格式转换
+python resizer.py dataset --resolution 1024 --format jpg --skip-convert-no-resize
+
+# 原地转换时保留原文件
+python resizer.py dataset --resolution 1024 --format png --keep-original
+
+# 指定并行数，默认自动
+python resizer.py dataset --resolution 1024 --workers 4
+
+# 更快的编码设置，文件可能略大
+python resizer.py dataset --resolution 1024 --fast
+
 # 只指定单边，等价于 1024x1024 的目标框
 python resizer.py dataset --resolution 1024
 ```
@@ -640,7 +663,10 @@ python resizer.py dataset --resolution 1024
 - 该脚本会整体缩放图片，不会裁切。
 - 不带参数时默认处理 `dataset/`，建议先用 `--dry-run` 预览。
 - 默认原地覆盖；`--output` 也位于 `dataset/` 内；建议先用 `--dry-run`。
-- `--no-recursive` 关闭子目录递归，`--quality` 控制 JPEG/WebP 质量。
+- `--format` 转换格式，支持 `jpg`、`png`、`webp`、`bmp`；原地转换默认删除原文件，`--keep-original` 可保留
+- `--skip-convert-no-resize` 让无需缩放的图片跳过格式转换
+- `--workers` 控制并行数，默认自动；`--fast` 使用更快的编码设置
+- `--no-recursive` 关闭子目录递归，`--quality` 控制 JPEG/WebP 质量
 
 ## 快捷预设
 
@@ -754,7 +780,7 @@ python caption_text.py dataset --text "sks" --mode append
 5. 改好 `models.json` 和 `training.json` 后开始训练：
 
 ```bash
-modal run main.py
+modal run --detach main.py
 ```
 
 ### 在已有 LoRA 上继续训练
@@ -806,10 +832,37 @@ python lora_info.py old_lora.safetensors
 
 ### 直接运行
 
-在本地终端运行以下命令。Modal 会构建镜像、上传 `dataset/`、下载模型，然后开始训练并实时流式传输日志：
+训练时间通常较长，建议加 `--detach`。这样本地终端意外断开后，云端训练仍会继续：
 
 ```bash
-modal run main.py
+modal run --detach main.py
+```
+
+### 更安全的启动方式
+
+先部署应用：
+
+```bash
+modal deploy main.py
+```
+
+然后用触发脚本启动训练：
+
+```bash
+python trigger.py
+```
+
+`trigger.py` 提交训练后会立即退出，云端继续运行。如果需要等待最终结果，可添加 `--wait` 参数：
+
+```bash
+python trigger.py --wait
+```
+
+使用该方法启动不会实时回传运行日志。如需查看运行日志，可使用控制台链接，或：
+
+```bash
+modal app list
+modal logs <app-id> --follow
 ```
 
 ### 输出
@@ -833,6 +886,20 @@ modal volume get sd-scripts-outputs /<output_name> ./
 ```
 
 启用 `hub.json` 后，训练成功会自动上传到配置的 HuggingFace 仓库。
+
+## TensorBoard
+
+利用 `tensorboard_app.py` 可启动 TensorBoard Web 应用，读取输出媒介里的 `/outputs`。
+
+```bash
+# 临时使用
+modal serve tensorboard_app.py
+
+# 长期部署
+modal deploy tensorboard_app.py
+```
+
+打开部署输出里的 Web Server 地址即可查看 loss 曲线。
 
 ## 常用目录
 

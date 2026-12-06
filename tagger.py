@@ -21,7 +21,7 @@ catalog = config.tagger_models_config
 app_name = tagger_cfg.get("app_name", "sd-scripts-tagger")
 function_name = tagger_cfg.get("function_name", "tag_dataset")
 device_mode = str(tagger_cfg.get("device", "cpu")).strip().lower()
-gpu_type = str(tagger_cfg.get("gpu_type", "T4")).strip()
+gpu_type = str(tagger_cfg.get("gpu_type") or "").strip()
 volume_name = tagger_cfg.get("model_volume_name", "sd-scripts-tagger-models")
 default_model = tagger_cfg.get("model", "wd14-eva02-large")
 hf_token = tokens_cfg.get("huggingface_token", "")
@@ -87,12 +87,13 @@ app = modal.App(app_name, image=image)
 function_options = {
     "name": function_name,
     "image": image,
-    "cpu": tagger_cfg.get("cpu", 8),
-    "memory": tagger_cfg.get("memory", 32768),
-    "timeout": tagger_cfg.get("timeout", 7200),
     "volumes": {MODEL_ROOT: volume},
 }
-if device_mode == "gpu":
+for option in ["region", "cloud", "cpu", "memory", "ephemeral_disk", "timeout"]:
+    value = tagger_cfg.get(option)
+    if value is not None:
+        function_options[option] = value
+if device_mode == "gpu" and gpu_type:
     function_options["gpu"] = gpu_type
 
 
